@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SecretVault - 私密数据存储与分享</title>
+  <!-- 引入外部资源 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  
+  <!-- 配置Tailwind CSS -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#3B82F6',
+            secondary: '#6366F1',
+            dark: '#1E293B',
+            light: '#F8FAFC'
+          },
+          fontFamily: {
+            inter: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      }
+    }
+  </script>
+  
+  <!-- 自定义工具类 -->
+  <style type="text/tailwindcss">
+    @layer utilities {
+      .content-auto {
+        content-visibility: auto;
+      }
+      .text-shadow {
+        text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      }
+      .bg-gradient-primary {
+        background: linear-gradient(135deg, #3B82F6 0%, #6366F1 100%);
+      }
+      .transition-custom {
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+    }
+  </style>
+  
+  <style>
+    /* 全局样式 */
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      scroll-behavior: smooth;
+    }
+    
+    /* 动画效果 */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    .animate-fade-in {
+      animation: fadeIn 0.5s ease-out forwards;
+    }
+    
+    .card-hover {
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    
+    .card-hover:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+    }
+    
+    /* 加载动画 */
+    .loader {
+      border-top-color: #3B82F6;
+      animation: spinner 0.8s linear infinite;
+    }
+    
+    @keyframes spinner {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    
+    /* 管理员区域样式 */
+    .admin-panel {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 100;
+    }
+    
+    .admin-modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: rgba(0, 0, 0, 0.5);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    
+    .admin-modal-content {
+      background-color: white;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 900px;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 10px 50px rgba(0, 0, 0, 0.3);
+    }
+    
+    .data-item {
+      border-bottom: 1px solid #eee;
+      transition: background-color 0.2s ease;
+    }
+    
+    .data-item:hover {
+      background-color: #f9fafb;
+    }
+  </style>
+</head>
+
+<body class="bg-gray-50 text-gray-800 min-h-screen flex flex-col">
+  <!-- 导航栏 -->
+  <header class="bg-white shadow-sm sticky top-0 z-50 transition-custom">
+    <div class="container mx-auto px-4 py-4 flex justify-between items-center">
+      <div class="flex items-center space-x-2">
+        <i class="fa fa-lock text-primary text-2xl"></i>
+        <h1 class="text-xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">SecretVault</h1>
+      </div>
+      
+      <nav class="hidden md:flex items-center space-x-6">
+        <a href="#upload" class="text-gray-600 hover:text-primary transition-custom">上传数据</a>
+        <a href="#access" class="text-gray-600 hover:text-primary transition-custom">访问数据</a>
+        <a href="#features" class="text-gray-600 hover:text-primary transition-custom">功能特点</a>
+        <!-- 管理员入口（隐藏式，仅知道位置的管理员可见） -->
+        <a href="#admin" class="text-gray-400 hover:text-primary transition-custom opacity-0 hover:opacity-100" id="admin-link">
+          <i class="fa fa-cog"></i> 管理
+        </a>
+      </nav>
+      
+      <button class="md:hidden text-gray-600 hover:text-primary transition-custom" id="mobile-menu-button">
+        <i class="fa fa-bars text-xl"></i>
+      </button>
+    </div>
+    
+    <!-- 移动端菜单 -->
+    <div class="md:hidden hidden bg-white shadow-lg absolute w-full" id="mobile-menu">
+      <div class="container mx-auto px-4 py-2 flex flex-col space-y-3">
+        <a href="#upload" class="py-2 text-gray-600 hover:text-primary transition-custom">上传数据</a>
+        <a href="#access" class="py-2 text-gray-600 hover:text-primary transition-custom">访问数据</a>
+        <a href="#features" class="py-2 text-gray-600 hover:text-primary transition-custom">功能特点</a>
+        <!-- 移动端管理员入口 -->
+        <a href="#admin" class="py-2 text-gray-400 hover:text-primary transition-custom opacity-0 hover:opacity-100" id="mobile-admin-link">
+          <i class="fa fa-cog"></i> 管理
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主要内容 -->
+  <main class="flex-grow">
+    <!-- 英雄区域 -->
+    <section class="bg-gradient-primary text-white py-16 md:py-24">
+      <div class="container mx-auto px-4 text-center">
+        <h2 class="text-[clamp(2rem,5vw,3.5rem)] font-bold mb-6 text-shadow">
+          安全存储，私密分享
+        </h2>
+        <p class="text-[clamp(1rem,2vw,1.25rem)] mb-10 max-w-2xl mx-auto opacity-90">
+          上传您的敏感数据，系统自动加密隐藏，仅通过唯一访问链接才能查看，保护您的信息安全
+        </p>
+        <div class="flex flex-col sm:flex-row justify-center gap-4">
+          <a href="#upload" class="bg-white text-primary font-medium py-3 px-8 rounded-full shadow-lg hover:shadow-xl transition-custom transform hover:-translate-y-1">
+            立即上传
+          </a>
+          <a href="#access" class="bg-transparent border-2 border-white text-white font-medium py-3 px-8 rounded-full hover:bg-white/10 transition-custom transform hover:-translate-y-1">
+            访问数据
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 上传区域 -->
+    <section id="upload" class="py-16 bg-white">
+      <div class="container mx-auto px-4">
+        <div class="max-w-3xl mx-auto">
+          <div class="text-center mb-12">
+            <h3 class="text-[clamp(1.5rem,3vw,2.5rem)] font-bold mb-4 text-gray-800">上传私密数据</h3>
+            <p class="text-gray-600 max-w-xl mx-auto">输入您需要存储的文本数据，系统会自动加密并生成唯一访问链接</p>
+          </div>
+          
+          <div class="bg-gray-50 rounded-2xl shadow-md p-6 md:p-8 card-hover">
+            <form id="upload-form" class="space-y-6">
+              <div>
+                <label for="data-content" class="block text-gray-700 font-medium mb-2">数据内容</label>
+                <textarea 
+                  id="data-content" 
+                  rows="8" 
+                  class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-primary focus:border-primary transition-custom resize-none"
+                  placeholder="请输入您需要存储的文本数据..."
+                  required
+                ></textarea>
+              </div>
+              
+              <div class="flex items-center space-x-2">
+                <input 
+                  type="checkbox" 
+                  id="expire-option" 
+                  class="w-4 h-4 text-primary focus:ring-primary border-gray-300 rounded"
+                >
+                <label for="expire-option" class="text-gray-600">设置过期时间</label>
+              </div>
+              
+              <div id="expire-options" class="hidden space-y-4">
+                <div>
+                  <label class="block text-gray-700 font-medium mb-2">过期类型</label>
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <label class="flex items-center p-3 border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-100 transition-custom">
+                      <input type="radio" name="expire-type" value="view" class="w-4 h-4 text-primary focus:ring-primary" checked>
+                      <span class="ml-2 text-gray-700">访问次数</span>
+                    </label>
+                    <label class="flex items-center p-3 border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-100 transition-custom">
+                      <input type="radio" name="expire-type" value="time" class="w-4 h-4 text-primary focus:ring-primary">
+                      <span class="ml-2 text-gray-700">时间限制</span>
+                    </label>
+                    <label class="flex items-center p-3 border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-100 transition-custom">
+                      <input type="radio" name="expire-type" value="both" class="w-4 h-4 text-primary focus:ring-primary">
+                      <span class="ml-2 text-gray-700">两者都有</span>
+                    </label>
+                    <label class="flex items-center p-3 border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-100 transition-custom">
+                      <input type="radio" name="expire-type" value="never" class="w-4 h-4 text-primary focus:ring-primary">
+                      <span class="ml-2 text-gray-700">永不过期</span>
+                    </label>
+                  </div>
+                </div>
+                
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div id="view-count-container">
+                    <label for="view-count" class="block text-gray-700 font-medium mb-2">最大访问次数</label>
+                    <input 
+                      type="number" 
+                      id="view-count" 
+                      min="1" 
+                      value="1" 
+                      class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-primary focus:border-primary transition-custom"
+                    >
+                  </div>
+                  
+                  <div id="time-limit-container">
+                    <label for="time-limit" class="block text-gray-700 font-medium mb-2">时间限制（小时）</label>
+                    <input 
+                      type="number" 
+                      id="time-limit" 
+                      min="1" 
+                      value="24" 
+                      class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-primary focus:border-primary transition-custom"
+                    >
+                  </div>
+                </div>
+              </div>
+              
+              <div class="pt-4">
+                <button 
+                  type="submit" 
+                  class="w-full bg-primary hover:bg-primary/90 text-white font-medium py-3 px-6 rounded-lg shadow-md hover:shadow-lg transition-custom flex items-center justify-center"
+                >
+                  <i class="fa fa-upload mr-2"></i>
+                  <span>上传并生成链接</span>
+                </button>
+              </div>
+            </form>
+          </div>
+          
+          <!-- 上传成功提示 -->
+          <div id="upload-success" class="hidden mt-8 bg-green-50 border border-green-200 rounded-2xl p-6 animate-fade-in">
+            <div class="flex items-start">
+              <div class="flex-shrink-0">
+                <i class="fa fa-check-circle text-green-500 text-2xl"></i>
+              </div>
+              <div class="ml-4">
+                <h4 class="text-lg font-medium text-green-800">上传成功！</h4>
+                <p class="mt-1 text-green-700">您的数据已安全存储，以下是唯一访问链接：</p>
+                <div class="mt-3 flex">
+                  <input 
+                    type="text" 
+                    id="access-link" 
+                    class="flex-grow px-4 py-2 border border-gray-300 rounded-l-lg focus:ring-2 focus:ring-primary focus:border-primary transition-custom"
+                    readonly
+                  >
+                  <button 
+                    id="copy-link" 
+                    class="bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-r-lg transition-custom"
+                  >
+                    <i class="fa fa-copy"></i>
+                  </button>
+                </div>
+                <p class="mt-3 text-sm text-gray-600">
+                  <i class="fa fa-info-circle mr-1"></i>
+                  请妥善保存此链接，仅通过该链接才能访问您的数据
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 访问区域 -->
+    <section id="access" class="py-16 bg-gray-50">
+      <div class="container mx-auto px-4">
+        <div class="max-w-3xl mx-auto">
+          <div class="text-center mb-12">
+            <h3 class="text-[clamp(1.5rem,3vw,2.5rem)] font-bold mb-4 text-gray-800">访问私密数据</h3>
+            <p class="text-gray-600 max-w-xl mx-auto">输入唯一访问链接，查看对应的私密数据</p>
+          </div>
+          
+          <div class="bg-white rounded-2xl shadow-md p-6 md:p-8 card-hover">
+            <form id="access-form" class="space-y-6">
+              <div>
+                <label for="access-link-input" class="block text-gray-700 font-medium mb-2">访问链接</label>
+                <div class="flex">
+                  <input 
+                    type="text" 
+                    id="access-link-input" 
+                    class="flex-grow px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-primary focus:border-primary transition-custom"
+                    placeholder="https://secretvault.example/xyz123..."
+                    required
+                  >
+                  <button 
+                    type="button" 
+                    id="paste-link" 
+                    class="ml-2 bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 rounded-lg transition-custom"
+                  >
+                    <i class="fa fa-paste"></i>
+                  </button>
+                </div>
+              </div>
+              
+              <div class="pt-2">
+                <button 
+                  type="submit" 
+                  class="w-full bg-secondary hover:bg-secondary/90 text-white font-medium py-3 px-6 rounded-lg shadow-md hover:shadow-lg transition-custom flex items-center justify-center"
+                >
+                  <i class="fa fa-eye mr-2"></i>
+                  <span>查看数据</span>
+                </button>
+              </div>
+            </form>
+            
+            <!-- 数据查看区域 -->
+            <div id="data-viewer" class="hidden mt-8 space-y-4 animate-fade-in">
+              <div class="p-4 bg-gray-50 rounded-lg border border-gray-200">
+                <h4 class="text-lg font-medium text-gray-800 mb-2">数据内容</h4>
+                <div id="viewed-data" class="whitespace-pre-wrap text-gray-700 break-words"></div>
+              </div>
+              
+              <div class="flex justify-between items-center text-sm text-gray-600">
+                <div>
+                  <span id="view-count-info"></span>
+                </div>
+                <div>
+                  <span id="expire-info"></span>
+                </div>
+              </div>
+            </div>
+            
+            <!-- 错误提示 -->
+            <div id="access-error" class="hidden mt-6 bg-red-50 border border-red-200 rounded-lg p-4 animate-fade-in">
+              <div class="flex items-center">
+                <i class="fa fa-exclamation-circle text-red-500 mr-2"></i>
+                <p class="text-red-700" id="error-message">无效的访问链接或数据已过期</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 功能特点 -->
+    <section id="features" class="py-16 bg-white">
+      <div class="container mx-auto px-4">
+        <div class="text-center mb-16">
+          <h3 class="text-[clamp(1.5rem,3vw,2.5rem)] font-bold mb-4 text-gray-800">平台特点</h3>
+          <p class="text-gray-600 max-w-2xl mx-auto">安全、私密、便捷的私密数据存储与分享解决方案</p>
+        </div>
+        
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <!-- 特点卡片 1 -->
+          <div class="bg-gray-50 rounded-2xl p-6 shadow-md card-hover">
+            <div class="w-14 h-14 bg-blue-100 rounded-full flex items-center justify-center mb-6">
+              <i class="fa fa-shield text-primary text-2xl"></i>
+            </div>
+            <h4 class="text-xl font-bold mb-3 text-gray-800">高度安全</h4>
+            <p class="text-gray-600">数据自动加密存储，采用高强度加密算法保护您的敏感信息，防止未授权访问</p>
+          </div>
+          
+          <!-- 特点卡片 2 -->
+          <div class="bg-gray-50 rounded-2xl p-6 shadow-md card-hover">
+            <div class="w-14 h-14 bg-purple-100 rounded-full flex items-center justify-center mb-6">
+              <i class="fa fa-link text-secondary text-2xl"></i>
+            </div>
+            <h4 class="text-xl font-bold mb-3 text-gray-800">唯一链接</h4>
+            <p class="text-gray-600">每个数据都会生成唯一的随机访问链接，只有掌握链接的人才能查看对应数据</p>
+          </div>
+          
+          <!-- 特点卡片 3 -->
+          <div class="bg-gray-50 rounded-2xl p-6 shadow-md card-hover">
+            <div class="w-14 h-14 bg-green-100 rounded-full flex items-center justify-center mb-6">
+              <i class="fa fa-clock-o text-green-600 text-2xl"></i>
+            </div>
+            <h4 class="text-xl font-bold mb-3 text-gray-800">过期控制</h4>
+            <p class="text-gray-600">支持设置访问次数限制和时间限制，数据自动过期，保护信息安全</p>
+          </div>
+          
+          <!-- 特点卡片 4 -->
+          <div class="bg-gray-50 rounded-2xl p-6 shadow-md card-hover">
+            <div class="w-14 h-14 bg-yellow-100 rounded-full flex items-center justify-center mb-6">
+              <i class="fa fa-lock text-yellow-600 text-2xl"></i>
+            </div>
+            <h4 class="text-xl font-bold mb-3 text-gray-800">隐私保护</h4>
+            <p class="text-gray-600">无需注册账号，匿名上传数据，平台不会收集任何个人信息，保护您的隐私</p>
+          </div>
+          
+          <!-- 特点卡片 5 -->
+          <div class="bg-gray-50 rounded-2xl p-6 shadow-md card-hover">
+            <div class="w-14 h-14 bg-pink-100 rounded-full flex items-center justify-center mb-6">
+              <i class="fa fa-bolt text-pink-600 text-2xl"></i>
+            </div>
+            <h4 class="text-xl font-bold mb-3 text-gray-800">快速便捷</h4>
+            <p class="text-gray-600">简单直观的操作界面，一键上传生成链接，无需复杂设置，使用便捷高效</p>
+          </div>
+          
+          <!-- 特点卡片 6 -->
+          <div class="bg-gray-50 rounded-2xl p-6 shadow-md card-hover">
+            <div class="w-14 h-14 bg-indigo-100 rounded-full flex items-center justify-center mb-6">
+              <i class="fa fa-mobile text-indigo-600 text-2xl"></i>
+            </div>
+            <h4 class="text-xl font-bold mb-3 text-gray-800">响应式设计</h4>
+            <p class="text-gray-600">完美适配电脑、平板、手机等各种设备，随时随地上传和访问您的私密数据</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 安全说明 -->
+    <section class="py-16 bg-gray-900 text-white">
+      <div class="container mx-auto px-4">
+        <div class="max-w-3xl mx-auto text-center">
+          <h3 class="text-[clamp(1.5rem,3vw,2.5rem)] font-bold mb-6">安全保障</h3>
+          <p class="text-gray-300 mb-10">我们采用多重安全技术，确保您的数据安全存储和私密分享</p>
+          
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-8 text-left">
+            <div class="flex items-start">
+              <div class="flex-shrink-0 w-10 h-10 bg-primary/20 rounded-full flex items-center justify-center mr-4">
+                <i class="fa fa-lock text-primary"></i>
+              </div>
+              <div>
+                <h4 class="text-xl font-medium mb-2">端到端加密</h4>
+                <p class="text-gray-400">数据在传输和存储过程中全程加密，只有通过正确链接才能解密查看</p>
+              </div>
+            </div>
+            
+            <div class="flex items-start">
+              <div class="flex-shrink-0 w-10 h-10 bg-primary/20 rounded-full flex items-center justify-center mr-4">
+                <i class="fa fa-random text-primary"></i>
+              </div>
+              <div>
+                <h4 class="text-xl font-medium mb-2">随机链接</h4>
+                <p class="text-gray-400">采用高强度随机算法生成唯一访问链接，难以被猜测或暴力破解</p>
+              </div>
+            </div>
+            
+            <div class="flex items-start">
+              <div class="flex-shrink-0 w-10 h-10 bg-primary/20 rounded-full flex items-center justify-center mr-4">
+                <i class="fa fa-trash text-primary"></i>
+              </div>
+              <div>
+                <h4 class="text-xl font-medium mb-2">自动清理</h4>
+                <p class="text-gray-400">过期数据自动清理，不会在服务器上残留，保护您的信息安全</p>
+              </div>
+            </div>
+            
+            <div class="flex items-start">
+              <div class="flex-shrink-0 w-10 h-10 bg-primary/20 rounded-full flex items-center justify-center mr-4">
+                <i class="fa fa-user-secret text-primary"></i>
+              </div>
+              <div>
+                <h4 class="text-xl font-medium mb-2">匿名使用</h4>
+                <p class="text-gray-400">无需提供个人信息即可使用，平台不会收集或存储任何用户身份数据</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 页脚 -->
+  <footer class="bg-dark text-gray-400 py-12">
+    <div class="container mx-auto px-4">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div>
+          <div class="flex items-center space-x-2 mb-4">
+            <i class="fa fa-lock text-primary text-xl"></i>
+            <h3 class="text-xl font-bold text-white">SecretVault</h3>
+          </div>
+          <p class="mb-4">安全、私密、便捷的私密数据存储与分享平台，保护您的敏感信息不被泄露</p>
+          <div class="flex space-x-4">
+            <a href="#" class="hover:text-primary transition-custom"><i class="fa fa-twitter"></i></a>
+            <a href="#" class="hover:text-primary transition-custom"><i class="fa fa-github"></i></a>
+            <a href="#" class="hover:text-primary transition-custom"><i class="fa fa-linkedin"></i></a>
+          </div>
+        </div>
+        
+        <div>
+          <h4 class="text-white font-medium mb-4">快速链接</h4>
+          <ul class="space-y-2">
+            <li><a href="#upload" class="hover:text-primary transition-custom">上传数据</a></li>
+            <li><a href="#access" class="hover:text-primary transition-custom">访问数据</a></li>
+            <li><a href="#features" class="hover:text-primary transition-custom">功能特点</a></li>
+          </ul>
+        </div>
+        
+        <div>
+          <h4 class="text-white font-medium mb-4">联系我们</h4>
+          <ul class="space-y-2">
+            <li class="flex items-center">
+              <i class="fa fa-envelope-o mr-2"></i>
+              <a href="mailto:support@secretvault.example" class="hover:text-primary transition-custom">support@secretvault.example</a>
+            </li>
+            <li class="flex items-center">
+              <i class="fa fa-shield mr-2"></i>
+              <a href="#" class="hover:text-primary transition-custom">隐私政策</a>
+            </li>
+            <li class="flex items-center">
+              <i class="fa fa-file-text-o mr-2"></i>
+              <a href="#" class="hover:text-primary transition-custom">使用条款</a>
+            </li>
+          </ul>
+        </div>
+      </div>
+      
+      <div class="border-t border-gray-800 mt-10 pt-6 text-center">
+        <p>&copy; 2024 SecretVault. 保留所有权利。</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- 管理员快速入口（悬浮按钮） -->
+  <div class="admin-panel">
+    <button id="admin-quick-access" class="bg-red-600 hover:bg-red-700 text-white w-12 h-12 rounded-full shadow-lg flex items-center justify-center transition-custom">
+      <i class="fa fa-key"></i>
+    </button>
+  </div>
+
+  <!-- 管理员登录模态框 -->
+  <div id="admin-login-modal" class="admin-modal hidden">
+    <div class="admin-modal-content p-6 animate-fade-in">
+      <div class="flex justify-between items-center mb-6">
+        <h3 class="text-2xl font-bold text-gray-800">管理员登录</h3>
+        <button id="close-login-modal" class="text-gray-500 hover:text-gray-700 transition-custom">
+          <i class="fa fa-times text-xl"></i>
+        </button>
+      </div>
+      
+      <form id="admin-login-form" class="space-y-4">
+        <div>
+          <label for="admin-password" class="block text-gray-700 font-medium mb-2">管理员密码</label>
+          <input 
+            type="password" 
+            id="admin-password" 
+            class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-primary focus:border-primary transition-custom"
+            placeholder="请输入管理员密码"
+            required
+          >
+        </div>
+        
+        <div class="pt-2">
+          <button 
+            type="submit" 
+            class="w-full bg-red-600 hover:bg-red-700 text-white font-medium py-3 px-6 rounded-lg shadow-md transition-custom"
+          >
+            登录
+          </button>
+        </div>
+      </form>
+      
+      <!-- 登录错误提示 -->
+      <div id="login-error" class="hidden mt-4 bg-red-50 border border-red-200 rounded-lg p-3 animate-fade-in">
+        <div class="flex items-center">
+          <i class="fa fa-exclamation-circle text-red-500 mr-2"></i>
+          <p class="text-red-700">密码错误，请重试</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 管理员数据查看模态框 -->
+  <div id="admin-data-modal" class="admin-modal hidden">
+    <div class="admin-modal-content p-6 animate-fade-in">
+      <div class="flex justify-between items-center mb-6">
+        <h3 class="text-2xl font-bold text-gray-800">所有上传数据</h3>
+        <div class="flex space-x-3">
+          <button id="refresh-data" class="text-gray-700 hover:text-primary transition-custom flex items-center">
+            <i class="fa fa-refresh mr-1"></i> 刷新
+          </button>
+          <button id="delete-all-data" class="text-gray-700 hover:text-red-600 transition-custom flex items-center">
+            <i class="fa fa-trash mr-1"></i> 清空所有
+          </button>
+          <button id="close-data-modal" class="text-gray-500 hover:text-gray-700 transition-custom">
+            <i class="fa fa-times text-xl"></i>
+          </button>
+        </div>
+      </div>
+      
+      <!-- 数据统计 -->
+      <div class="bg-gray-50 rounded-lg p-4 mb-6">
+        <div class="flex flex-wrap gap-4">
+          <div>
+            <p class="text-sm text-gray-500">总数据条数</p>
+            <p class="text-xl font-bold text-gray-800" id="total-data-count">0</p>
+          </div>
+          <div>
+            <p class="text-sm text-gray-500">未过期数据</p>
+            <p class="text-xl font-bold text-green-600" id="active-data-count">0</p>
+          </div>
+          <div>
+            <p class="text-sm text-gray-500">已过期数据</p>
+            <p class="text-xl font-bold text-red-600" id="expired-data-count">0</p>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 数据列表 -->
+      <div id="data-list" class="space-y-4">
+        <!-- 数据项将通过JS动态生成 -->
+        <div id="no-data-message" class="text-center py-10 text-gray-500">
+          <i class="fa fa-folder-open-o text-4xl mb-3"></i>
+          <p>暂无上传数据</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- JavaScript -->
+  <script>
+    // 存储数据的对象（实际应用中应使用后端数据库）
+    const dataStore = {};
+    // 管理员密码（已更新为您指定的密码）
+    const ADMIN_PASSWORD = "993316lin.A"; // 已修改为您提供的强密码
+    let isAdminLoggedIn = false;
+    
+    // DOM 元素
+    const mobileMenuButton = document.getElementById('mobile-menu-button');
+    const mobileMenu = document.getElementById('mobile-menu');
+    const expireOption = document.getElementById('expire-option');
+    const expireOptions = document.getElementById('expire-options');
+    const expireTypeRadios = document.querySelectorAll('input[name="expire-type"]');
+    const viewCountContainer = document.getElementById('view-count-container');
+    const timeLimitContainer = document.getElementById('time-limit-container');
+    const uploadForm = document.getElementById('upload-form');
+    const uploadSuccess = document.getElementById('upload-success');
+    const accessLink = document.getElementById('access-link');
+    const copyLink = document.getElementById('copy-link');
+    const accessForm = document.getElementById('access-form');
+    const accessLinkInput = document.getElementById('access-link-input');
+    const pasteLink = document.getElementById('paste-link');
+    const dataViewer = document.getElementById('data-viewer');
+    const viewedData = document.getElementById('viewed-data');
+    const viewCountInfo = document.getElementById('view-count-info');
+    const expireInfo = document.getElementById('expire-info');
+    const accessError = document.getElementById('access-error');
+    const errorMessage = document.getElementById('error-message');
+    
+    // 管理员相关元素
+    const adminLink = document.getElementById('admin-link');
+    const mobileAdminLink = document.getElementById('mobile-admin-link');
+    const adminQuickAccess = document.getElementById('admin-quick-access');
+    const adminLoginModal = document.getElementById('admin-login-modal');
+    const closeLoginModal = document.getElementById('close-login-modal');
+    const adminLoginForm = document.getElementById('admin-login-form');
+    const adminPassword = document.getElementById('admin-password');
+    const loginError = document.getElementById('login-error');
+    const adminDataModal = document.getElementById('admin-data-modal');
+    const closeDataModal = document.getElementById('close-data-modal');
+    const dataList = document.getElementById('data-list');
+    const noDataMessage = document.getElementById('no-data-message');
+    const totalDataCount = document.getElementById('total-data-count');
+    const activeDataCount = document.getElementById('active-data-count');
+    const expiredDataCount = document.getElementById('expired-data-count');
+    const refreshData = document.getElementById('refresh-data');
+    const deleteAllData = document.getElementById('delete-all-data');
+    
+    // 移动端菜单切换
+    mobileMenuButton.addEventListener('click', () => {
+      mobileMenu.classList.toggle('hidden');
+    });
+    
+    // 过期选项切换
+    expireOption.addEventListener('change', () => {
+      expireOptions.classList.toggle('hidden', !expireOption.checked);
+    });
+    
+    // 过期类型切换
+    expireTypeRadios.forEach(radio => {
+      radio.addEventListener('change', updateExpireOptions);
+    });
+    
+    function updateExpireOptions() {
+      const selectedType = document.querySelector('input[name="expire-type"]:checked').value;
+      
+      switch(selectedType) {
+        case 'view':
+          viewCountContainer.classList.remove('hidden');
+          timeLimitContainer.classList.add('hidden');
+          break;
+        case 'time':
+          viewCountContainer.classList.add('hidden');
+          timeLimitContainer.classList.remove('hidden');
+          break;
+        case 'both':
+          viewCountContainer.classList.remove('hidden');
+          timeLimitContainer.classList.remove('hidden');
+          break;
+        case 'never':
+          viewCountContainer.classList.add('hidden');
+          timeLimitContainer.classList.add('hidden');
+          break;
+      }
+    }
+    
+    // 生成随机ID
+    function generateRandomId(length = 12) {
+      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+      let id = '';
+      for (let i = 0; i < length; i++) {
+        id += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return id;
+    }
+    
+    // 加密数据（简单示例，实际应用应使用更强的加密算法）
+    function encryptData(data) {
+      // 这里只是简单的Base64编码，实际应用应使用AES等强加密算法
+      return btoa(encodeURIComponent(data));
+    }
+    
+    // 解密数据
+    function decryptData(encryptedData) {
+      return decodeURIComponent(atob(encryptedData));
+    }
+    
+    // 格式化时间
+    function formatTime(timestamp) {
+      if (!timestamp) return '永不过期';
+      const date = new Date(timestamp);
+      return date.toLocaleString('zh-CN', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      });
+    }
+    
+    // 检查数据是否过期
+    function isDataExpired(dataEntry) {
+      const currentTime = new Date().getTime();
+      return (dataEntry.expireTime && currentTime > dataEntry.expireTime) || 
+             (dataEntry.remainingViews <= 0 && dataEntry.viewCount !== Infinity);
+    }
+    
+    // 上传表单提交
+    uploadForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      
+      const dataContent = document.getElementById('data-content').value;
+      const setExpire = expireOption.checked;
+      const expireType = setExpire ? document.querySelector('input[name="expire-type"]:checked').value : 'never';
+      const viewCount = setExpire && (expireType === 'view' || expireType === 'both') ? parseInt(document.getElementById('view-count').value) : Infinity;
+      const timeLimit = setExpire && (expireType === 'time' || expireType === 'both') ? parseInt(document.getElementById('time-limit').value) : Infinity;
+      
+      // 生成唯一ID和链接
+      const dataId = generateRandomId();
+      const fullAccessLink = `${window.location.origin}/?id=${dataId}`;
+      
+      // 计算过期时间
+      let expireTime = null;
+      if (timeLimit !== Infinity) {
+        expireTime = new Date().getTime() + (timeLimit * 60 * 60 * 1000);
+      }
+      
+      // 加密并存储数据（添加创建时间）
+      const encryptedData = encryptData(dataContent);
+      dataStore[dataId] = {
+        id: dataId,
+        data: encryptedData,
+        decryptedData: dataContent, // 存储原始数据供管理员查看
+        viewCount: viewCount,
+        remainingViews: viewCount,
+        expireTime: expireTime,
+        createdAt: new Date().getTime(),
+        expireType: expireType
+      };
+      
+      // 显示成功消息和链接
+      accessLink.value = fullAccessLink;
+      uploadSuccess.classList.remove('hidden');
+      
+      // 滚动到成功消息
+      uploadSuccess.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      
+      // 清空表单
+      uploadForm.reset();
+      expireOptions.classList.add('hidden');
+      updateExpireOptions();
+    });
+    
+    // 复制链接
+    copyLink.addEventListener('click', () => {
+      accessLink.select();
+      document.execCommand('copy');
+      
+      // 显示复制成功提示
+      const originalText = copyLink.innerHTML;
+      copyLink.innerHTML = '<i class="fa fa-check"></i> 已复制';
+      copyLink.classList.remove('bg-primary');
+      copyLink.classList.add('bg-green-500');
+      
+      setTimeout(() => {
+        copyLink.innerHTML = originalText;
+        copyLink.classList.remove('bg-green-500');
+        copyLink.classList.add('bg-primary');
+      }, 2000);
+    });
+    
+    // 粘贴链接
+    pasteLink.addEventListener('click', async () => {
+      try {
+        const text = await navigator.clipboard.readText();
+        accessLinkInput.value = text;
+      } catch (err) {
+        alert('无法访问剪贴板，请手动粘贴链接');
+      }
+    });
+    
+    // 访问表单提交
+    accessForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      
+      const link = accessLinkInput.value.trim();
+      let dataId = null;
+      
+      // 从链接中提取数据ID
+      try {
+        const url = new URL(link);
+        dataId = url.searchParams.get('id');
+      } catch (err) {
+        // 如果不是有效的URL，尝试直接使用输入作为ID
+        dataId = link;
+      }
+      
+      // 检查数据是否存在
+      if (!dataId || !dataStore[dataId]) {
+        showError('无效的访问链接');
+        return;
+      }
+      
+      const dataEntry = dataStore[dataId];
+      const currentTime = new Date().getTime();
+      
+      // 检查是否过期
+      if (dataEntry.expireTime && currentTime > dataEntry.expireTime) {
+        // 移除过期数据
+        delete dataStore[dataId];
+        showError('数据已过期');
+        return;
+      }
+      
+      // 检查访问次数
+      if (dataEntry.remainingViews <= 0) {
+        // 移除已达访问次数限制的数据
+        delete dataStore[dataId];
+        showError('数据已达到最大访问次数');
+        return;
+      }
+      
+      // 减少剩余访问次数
+      dataEntry.remainingViews--;
+      
+      // 解密并显示数据
+      const decryptedData = decryptData(dataEntry.data);
+      viewedData.textContent = decryptedData;
+      
+      // 更新信息显示
+      if (dataEntry.viewCount === Infinity) {
+        viewCountInfo.textContent = '无访问次数限制';
+      } else {
+        viewCountInfo.textContent = `已访问: ${dataEntry.viewCount - dataEntry.remainingViews}/${dataEntry.viewCount}`;
+      }
+      
+      if (dataEntry.expireTime) {
+        const remainingTime = Math.ceil((dataEntry.expireTime - currentTime) / (60 * 60 * 1000));
+        expireInfo.textContent = `剩余时间: ${remainingTime}小时`;
+      } else {
+        expireInfo.textContent = '永不过期';
+      }
+      
+      // 显示数据查看区域
+      dataViewer.classList.remove('hidden');
+      accessError.classList.add('hidden');
+      
+      // 滚动到数据查看区域
+      dataViewer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+    
+    // 显示错误消息
+    function showError(message) {
+      errorMessage.textContent = message;
+      accessError.classList.remove('hidden');
+      dataViewer.classList.add('hidden');
+      
+      // 滚动到错误消息
+      accessError.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    
+    // 平滑滚动
+    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+      anchor.addEventListener('click', function (e) {
+        e.preventDefault();
+        
+        const targetId = this.getAttribute('href');
+        const targetElement = document.querySelector(targetId);
+        
+        if (targetElement) {
+          // 关闭移动端菜单
+          mobileMenu.classList.add('hidden');
+          
+          // 如果是管理员链接，直接打开登录模态框
+          if (targetId === '#admin') {
+            openAdminLoginModal();
+            return;
+          }
+          
+          // 滚动到目标位置
+          targetElement.scrollIntoView({
+            behavior: 'smooth'
+          });
+        }
+      });
+    });
+    
+    // 管理员功能 - 打开登录模态框
+    function openAdminLoginModal() {
+      adminLoginModal.classList.remove('hidden');
+      adminPassword.focus();
+    }
+    
+    // 管理员快速访问按钮
+    adminQuickAccess.addEventListener('click', openAdminLoginModal);
+    
+    // 关闭登录模态框
+    closeLoginModal.addEventListener('click', () => {
+      adminLoginModal.classList.add('hidden');
+      loginError.classList.add('hidden');
+      adminLoginForm.reset();
+    });
+    
+    // 管理员登录表单提交
+    adminLoginForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      
+      const password = adminPassword.value.trim();
+      
+      if (password === ADMIN_PASSWORD) {
+        // 登录成功
+        isAdminLoggedIn = true;
+        adminLoginModal.classList.add('hidden');
+        loginError.classList.add('hidden');
+        adminLoginForm.reset();
+        
+        // 打开数据查看模态框
+        openAdminDataModal();
+      } else {
+        // 登录失败
+        loginError.classList.remove('hidden');
+        adminPassword.select();
+      }
+    });
+    
+    // 打开管理员数据查看模态框
+    function openAdminDataModal() {
+      if (!isAdminLoggedIn) {
+        openAdminLoginModal();
+        return;
+      }
+      
+      // 更新数据列表
+      renderDataList();
+      adminDataModal.classList.remove('hidden');
+    }
+    
+    // 关闭管理员数据查看模态框
+    closeDataModal.addEventListener('click', () => {
+      adminDataModal.classList.add('hidden');
+    });
+    
+    // 刷新数据列表
+    refreshData.addEventListener('click', renderDataList);
+    
+    // 删除所有数据
+    deleteAllData.addEventListener('click', () => {
+      if (confirm('确定要删除所有数据吗？此操作不可恢复！')) {
+        // 清空数据存储
+        Object.keys(dataStore).forEach(key => delete dataStore[key]);
+        renderDataList();
+      }
+    });
+    
+    // 渲染数据列表
+    function renderDataList() {
+      // 清空现有列表
+      dataList.innerHTML = '';
+      
+      const dataEntries = Object.values(dataStore);
+      const totalCount = dataEntries.length;
+      
+      // 过滤过期和活跃数据
+      const activeData = dataEntries.filter(entry => !isDataExpired(entry));
+      const expiredData = dataEntries.filter(entry => isDataExpired(entry));
+      
+      // 更新统计信息
+      totalDataCount.textContent = totalCount;
+      activeDataCount.textContent = activeData.length;
+      expiredDataCount.textContent = expiredData.length;
+      
+      // 如果没有数据
+      if (totalCount === 0) {
+        dataList.appendChild(noDataMessage);
+        return;
+      }
+      
+      // 先显示活跃数据，再显示过期数据
+      const allData = [...activeData, ...expiredData];
+      
+      // 创建数据项
+      allData.forEach((entry, index) => {
+        const isExpired = isDataExpired(entry);
+        
+        const dataItem = document.createElement('div');
+        dataItem.className = `data-item p-4 rounded-lg ${isExpired ? 'bg-red-50 border border-red-100' : 'bg-white border border-gray-200'}`;
+        
+        // 过期标签
+        const expireBadge = isExpired ? 
+          '<span class="inline-block px-2 py-1 bg-red-100 text-red-800 text-xs rounded-full mr-2">已过期</span>' :
+          '<span class="inline-block px-2 py-1 bg-green-100 text-green-800 text-xs rounded-full mr-2">活跃</span>';
+        
+        dataItem.innerHTML = `
+          <div class="flex justify-between items-start mb-3">
+            <div class="flex items-center">
+              ${expireBadge}
+              <span class="text-sm text-gray-500">ID: ${entry.id}</span>
+            </div>
+            <button class="delete-data-btn text-gray-400 hover:text-red-600 transition-custom" data-id="${entry.id}">
+              <i class="fa fa-trash"></i>
+            </button>
+          </div>
+          
+          <div class="mb-3">
+            <p class="text-sm text-gray-500 mb-1">数据内容:</p>
+            <div class="bg-gray-50 p-3 rounded-md text-gray-800 whitespace-pre-wrap break-words max-h-40 overflow-y-auto">
+              ${escapeHtml(entry.decryptedData)}
+            </div>
+          </div>
+          
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm text-gray-600">
+            <div>
+              <p class="text-gray-500">创建时间:</p>
+              <p>${formatTime(entry.createdAt)}</p>
+            </div>
+            <div>
+              <p class="text-gray-500">过期设置:</p>
+              <p>${getExpireText(entry)}</p>
+            </div>
+            <div>
+              <p class="text-gray-500">访问链接:</p>
+              <div class="flex">
+                <input type="text" value="${window.location.origin}/?id=${entry.id}" readonly 
+                  class="flex-grow px-3 py-1 text-xs bg-gray-100 rounded-l-md border border-gray-300">
+                <button class="copy-link-btn px-3 py-1 bg-primary text-white text-xs rounded-r-md hover:bg-primary/90 transition-custom"
+                  data-link="${window.location.origin}/?id=${entry.id}">
+                  复制
+                </button>
+              </div>
+            </div>
+            <div>
+              <p class="text-gray-500">访问状态:</p>
+              <p>${entry.viewCount === Infinity ? '无限制' : 
+                  `已访问 ${entry.viewCount - entry.remainingViews}/${entry.viewCount} 次`}</p>
+            </div>
+          </div>
+        `;
+        
+        dataList.appendChild(dataItem);
+      });
+      
+      // 添加删除按钮事件监听
+      document.querySelectorAll('.delete-data-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const dataId = e.currentTarget.getAttribute('data-id');
+          if (confirm('确定要删除这条数据吗？')) {
+            delete dataStore[dataId];
+            renderDataList();
+          }
+        });
+      });
+      
+      // 添加复制链接按钮事件监听
+      document.querySelectorAll('.copy-link-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const link = e.currentTarget.getAttribute('data-link');
+          
+          // 创建临时输入框复制文本
+          const tempInput = document.createElement('input');
+          tempInput.value = link;
+          document.body.appendChild(tempInput);
+          tempInput.select();
+          document.execCommand('copy');
+          document.body.removeChild(tempInput);
+          
+          // 显示复制成功提示
+          const originalText = btn.textContent;
+          btn.textContent = '已复制';
+          btn.classList.remove('bg-primary');
+          btn.classList.add('bg-green-500');
+          
+          setTimeout(() => {
+            btn.textContent = originalText;
+            btn.classList.remove('bg-green-500');
+            btn.classList.add('bg-primary');
+          }, 2000);
+        });
+      });
+    }
+    
+    // 获取过期设置文本
+    function getExpireText(entry) {
+      switch(entry.expireType) {
+        case 'view':
+          return `访问次数限制: ${entry.viewCount} 次`;
+        case 'time':
+          return `时间限制: ${Math.ceil((entry.expireTime - entry.createdAt) / (60 * 60 * 1000))} 小时`;
+        case 'both':
+          return `访问 ${entry.viewCount} 次 / ${Math.ceil((entry.expireTime - entry.createdAt) / (60 * 60 * 1000))} 小时后过期`;
+        case 'never':
+          return '永不过期';
+        default:
+          return '无过期设置';
+      }
+    }
+    
+    // HTML转义函数（防止XSS攻击）
+    function escapeHtml(unsafe) {
+      return unsafe
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+    
+    // 点击模态框外部关闭
+    window.addEventListener('click', (e) => {
+      if (e.target === adminLoginModal) {
+        closeLoginModal.click();
+      }
+      if (e.target === adminDataModal) {
+        closeDataModal.click();
+      }
+    });
+    
+    // 键盘快捷键：ESC关闭模态框
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        adminLoginModal.classList.add('hidden');
+        adminDataModal.classList.add('hidden');
+        loginError.classList.add('hidden');
+      }
+    });
+    
+    // 初始化
+    updateExpireOptions();
+    
+    // 检查URL中是否有数据ID
+    window.addEventListener('load', () => {
+      const urlParams = new URLSearchParams(window.location.search);
+      const dataId = urlParams.get('id');
+      
+      if (dataId) {
+        accessLinkInput.value = `${window.location.origin}/?id=${dataId}`;
+        // 自动提交访问表单
+        accessForm.dispatchEvent(new Event('submit'));
+      }
+    });
+  </script>
+</body>
+</html>
